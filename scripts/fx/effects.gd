@@ -123,3 +123,33 @@ func falling_leaves(follow: Node3D) -> CPUParticles3D:
 	p.color_initial_ramp = g
 	follow.add_child(p)
 	return p
+
+
+## Chuva leve ao redor da câmera (protótipo visual).
+func rain(follow: Node3D) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 450
+	p.lifetime = 0.7
+	p.preprocess = 0.7
+	p.local_coords = false
+	var q := QuadMesh.new()
+	q.size = Vector2(0.012, 0.35)
+	p.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1.0, 0.8, 0.75, 0.35)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	p.material_override = m
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(14, 1, 10)
+	p.position = Vector3(0, 7, -14) # longe da câmera (sem riscos gigantes na tela)
+	p.direction = Vector3(0.08, -1, 0)
+	p.spread = 3.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 16.0
+	p.initial_velocity_max = 20.0
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	follow.add_child(p)
+	return p

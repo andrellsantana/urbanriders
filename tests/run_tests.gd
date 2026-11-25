@@ -706,6 +706,16 @@ func _test_menus_and_fx() -> void:
 	check(menu.get("mode") == 3, "tela de configurações abre pelo menu")
 	menu.call("hide_menu")
 
+	# Protótipo visual v2 carrega com o estilo novo e volta ao normal depois.
+	var proto: Node = load("res://scenes/prototipo_visual.tscn").instantiate()
+	root.add_child(proto)
+	await _frames(5)
+	var toon := preload("res://scripts/core/toon_materials.gd")
+	check(toon.style_v2 and toon.make(Color.RED).shader == toon.TOON_V2, "protótipo visual v2: shader de quadrinho com retícula e hachuras")
+	proto.queue_free()
+	await _frames(2)
+	toon.set_style(false, Vector3.UP)
+
 	# Efeitos.
 	var fx: Node = main.get("effects")
 	var burst: Node = fx.call("burst", p.global_position, "crash")

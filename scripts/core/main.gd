@@ -30,6 +30,12 @@ const SKY_SHADER: Shader = preload("res://shaders/red_sky.gdshader")
 @export var show_menu: bool = true
 ## Trânsito, pedestres e cão.
 @export var with_hazards: bool = true
+## Protótipo visual v2: retícula, hachuras, contorno variável, brilho, chuva (scenes/prototipo_visual.tscn).
+@export var visual_v2: bool = false
+
+const SUN_ROTATION_DEG := Vector3(-32.0, 25.0, 0.0)
+const Toon := preload("res://scripts/core/toon_materials.gd")
+const OVERLAY_SHADER: Shader = preload("res://shaders/comic_overlay.gdshader")
 
 ## Grid de largada: (distância no laço, faixa lateral). [0] = jogador.
 const GRID: Array[Vector2] = [Vector2(3.0, 1.3), Vector2(7.0, -1.3), Vector2(7.0, 1.3), Vector2(3.0, -1.3)]
@@ -59,6 +65,8 @@ var _perf_timer: float = 0.0
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	InputSetup.ensure()
+	var sun_basis := Basis.from_euler(SUN_ROTATION_DEG * PI / 180.0)
+	Toon.set_style(visual_v2, sun_basis.z) # +Z do sol = direção PARA o sol
 	_build_environment()
 	player = BikeController.new()
 	player.name = "AndrewMike"
@@ -123,6 +131,18 @@ func _setup_audio_and_fx() -> void:
 	effects = Effects.new()
 	add_child(effects)
 	effects.falling_leaves(camera_rig)
+	if visual_v2:
+		effects.rain(camera_rig)
+		var overlay := CanvasLayer.new()
+		overlay.layer = 0
+		var rect := ColorRect.new()
+		rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var om := ShaderMaterial.new()
+		om.shader = OVERLAY_SHADER
+		rect.material = om
+		overlay.add_child(rect)
+		add_child(overlay)
 	var bikes: Array[BikeController] = [player]
 	bikes.append_array(rivals)
 	for b in bikes:
@@ -209,6 +229,26 @@ func _build_environment() -> void:
 	env.fog_light_color = Color(0.5, 0.12, 0.08)
 	env.fog_density = 0.005
 	env.fog_sky_affect = 0.0
+	if visual_v2:
+		# Brilho (janelas, faróis, céu), cores mais intensas.
+		env.glow_enabled = true
+		env.glow_intensity = 0.6
+		env.glow_strength = 1.1
+		env.glow_bloom = 0.08
+		env.glow_hdr_threshold = 1.3
+		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+		env.adjustment_enabled = true
+		env.adjustment_contrast = 1.08
+		env.adjustment_saturation = 1.0
+		env.adjustment_brightness = 1.02
+		# Extras que só existem no renderizador Forward+.
+		if String(ProjectSettings.get_setting("rendering/renderer/rendering_method", "")) == "forward_plus":
+			env.volumetric_fog_enabled = true
+			env.volumetric_fog_density = 0.012
+			env.volumetric_fog_albedo = Color(0.85, 0.35, 0.25)
+			env.volumetric_fog_emission = Color(0.12, 0.02, 0.02)
+			env.ssao_enabled = true
+			env.ssao_intensity = 1.6
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
@@ -216,7 +256,7 @@ func _build_environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.55, 0.4)
 	sun.light_energy = 1.05
-	sun.rotation_degrees = Vector3(-32.0, 25.0, 0.0)
+	sun.rotation_degrees = SUN_ROTATION_DEG
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 45.0
