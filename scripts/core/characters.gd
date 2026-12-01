@@ -25,7 +25,7 @@ static func look(id: String) -> Dictionary:
 				"frame": Color(0.2, 0.35, 0.15), "jacket": Color(0.33, 0.36, 0.2), "stripe": Color(0.9, 0.45, 0.1),
 				"shirt": Color(0.08, 0.08, 0.08), "pants": Color(0.25, 0.25, 0.27), "shins": Color(0.25, 0.25, 0.27),
 				"cuff": Color(0.25, 0.25, 0.27), "shoes": Color(0.2, 0.2, 0.2),
-				"skin": Color(0.97, 0.8, 0.7), "hair": Color(0.85, 0.32, 0.08), "hair_style": "spiky",
+				"skin": Color(0.97, 0.8, 0.7), "hair": Color(0.85, 0.32, 0.08), "hair_style": "spiky", "eyes": Color(0.35, 0.62, 0.55),
 				"accent": Color(0.08, 0.08, 0.08), "backpack": false, "scale": 1.03,
 			}
 		MINT:
