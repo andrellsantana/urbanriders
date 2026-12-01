@@ -4,6 +4,8 @@
 - Corpo remodelado em código (técnica procedural): quadril e tronco afunilados, ombros, cotovelos e joelhos arredondados.
 - Rosto: olhos (Russ com olhos claros), sobrancelhas, nariz, boca, queixo e orelhas.
 - Mãos fechadas na manopla, punhos da jaqueta, tênis com sola e cadarço, mochila arredondada com alças.
+- Tronco, braços, coxas e canelas viram malhas contínuas geradas em código (cintura, peito, bíceps, panturrilha), sem emendas.
+- Olhos menores com pálpebra, íris, pupila e brilho; bochechas rosadas.
 - `tools/capture_riders.gd`: gera capturas dos 4 ciclistas para conferir o visual a cada mudança.
 
 ## v1.1 — Melhorias rápidas de visual (2026-12-01)
