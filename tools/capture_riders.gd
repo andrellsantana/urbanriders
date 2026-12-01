@@ -5,6 +5,16 @@ extends SceneTree
 
 const RiderVisual := preload("res://scripts/player/rider_visual.gd")
 const Characters := preload("res://scripts/core/characters.gd")
+const Toon := preload("res://scripts/core/toon_materials.gd")
+
+
+## Chama o estilo só se a versão do jogo tiver estilos (versões antigas não têm).
+static func _apply_style(style: String) -> void:
+	var sc: Script = load("res://scripts/core/toon_materials.gd")
+	for m in sc.get_script_method_list():
+		if m["name"] == "set_visual_style":
+			sc.call("set_visual_style", style)
+			return
 
 var _frame := 0
 var _out := "user://capturas"
@@ -17,6 +27,14 @@ func _initialize() -> void:
 	if args.size() > 0:
 		_out = args[0]
 	DirAccess.make_dir_recursive_absolute(_out)
+	# Estilo: cartoon (padrão), lowpoly, quadrinhos, realista.
+	var style := args[1] if args.size() > 1 else "cartoon"
+	# Versões antigas do jogo não têm estilos nem kit: a captura segue sem eles.
+	_apply_style(style)
+	if style == "quadrinhos":
+		Toon.set_style(true, Vector3(0.3, 0.55, 0.78))
+	if ResourceLoader.exists("res://scripts/core/body_kit.gd"):
+		load("res://scripts/core/body_kit.gd").set("detail", 9 if style == "lowpoly" else 22)
 	root.size = Vector2i(1600, 900)
 	var world := Node3D.new()
 	root.add_child(world)
@@ -26,6 +44,7 @@ func _initialize() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.6, 0.45, 0.45)
 	env.ambient_light_energy = 0.5
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)

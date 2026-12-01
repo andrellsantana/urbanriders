@@ -1,5 +1,6 @@
 extends RefCounted
-## Catálogo do elenco: aparência provisória (cores, cabelo, proporções) de cada ciclista.
+## Especificação única do elenco: cores, cabelo, rosto e proporções de cada personagem.
+## Tudo o que desenha um personagem (jogo, capturas, HUD, garagem) lê daqui.
 
 const ANDREW := "andrew_mike"
 const LUCIENNE := "lucienne"
@@ -8,7 +9,24 @@ const MINT := "mint"
 const RIVALS: Array[String] = [LUCIENNE, RUSS, MINT]
 
 
+## Proporções padrão (1,0 = referência). Cada personagem sobrescreve só o que muda.
+const BODY_DEFAULT := {"shoulders": 1.0, "hips": 1.0, "belly": 1.0, "arms": 1.0}
+const FACE_DEFAULT := {"eye_size": 1.0, "nose": 1.0}
+
+
 static func look(id: String) -> Dictionary:
+	var d := _base(id)
+	var body := BODY_DEFAULT.duplicate()
+	body.merge(d.get("body", {}), true)
+	d["body"] = body
+	var face := FACE_DEFAULT.duplicate()
+	face.merge(d.get("face", {}), true)
+	d["face"] = face
+	d["id"] = id
+	return d
+
+
+static func _base(id: String) -> Dictionary:
 	match id:
 		LUCIENNE:
 			return {
@@ -18,6 +36,7 @@ static func look(id: String) -> Dictionary:
 				"cuff": Color(0.32, 0.43, 0.66), "shoes": Color(0.95, 0.95, 0.93),
 				"skin": Color(0.95, 0.76, 0.64), "hair": Color(0.4, 0.22, 0.1), "hair_style": "pigtails",
 				"accent": Color(0.85, 0.1, 0.1), "backpack": false, "scale": 0.97,
+				"body": {"shoulders": 0.93, "hips": 0.98, "belly": 0.95, "arms": 0.9}, "face": {"eye_size": 1.1, "nose": 0.85},
 			}
 		RUSS:
 			return {
@@ -27,6 +46,7 @@ static func look(id: String) -> Dictionary:
 				"cuff": Color(0.25, 0.25, 0.27), "shoes": Color(0.2, 0.2, 0.2),
 				"skin": Color(0.97, 0.8, 0.7), "hair": Color(0.85, 0.32, 0.08), "hair_style": "spiky", "eyes": Color(0.35, 0.62, 0.55),
 				"accent": Color(0.08, 0.08, 0.08), "backpack": false, "scale": 1.03,
+				"body": {"shoulders": 1.08, "hips": 1.04, "belly": 1.08, "arms": 1.1}, "face": {"eye_size": 0.92, "nose": 1.15},
 			}
 		MINT:
 			return {
@@ -36,6 +56,7 @@ static func look(id: String) -> Dictionary:
 				"cuff": Color(0.95, 0.95, 0.95), "shoes": Color(0.95, 0.95, 0.93),
 				"skin": Color(0.36, 0.22, 0.14), "hair": Color(0.06, 0.05, 0.05), "hair_style": "puff",
 				"accent": Color(0.45, 0.9, 0.7), "backpack": false, "scale": 0.9,
+				"body": {"shoulders": 0.95, "arms": 0.92}, "face": {"eye_size": 1.12, "nose": 0.9},
 			}
 		_:
 			return {

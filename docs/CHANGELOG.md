@@ -1,5 +1,12 @@
 # Registro de alterações
 
+## v1.3 — Estilo Cartoon 3D, kit de personagens e pipeline visual (2026-12-01)
+- **Estilo Cartoon 3D de animação** no jogo inteiro: sombreado suave, sombras lilás, brilho de borda, sem contorno.
+- **Kit de peças** (`scripts/core/body_kit.gd`) e **especificação única** por personagem (`characters.gd`: rosto e proporções).
+- Rosto de animação: olhos grandes com dois brilhos, sobrancelhas arqueadas, sorriso, bochechas; cabeça 22% maior.
+- Cabelos refeitos (mechas, franja, maria-chiquinhas e espetos com malhas contínuas).
+- Pipeline `tools/capturar.sh`: testes + capturas (personagens e corrida) + quadros antes/depois. Ver `docs/PIPELINE_VISUAL.md`.
+
 ## v1.2 — Personagens mais humanos (2026-12-01)
 - Corpo remodelado em código (técnica procedural): quadril e tronco afunilados, ombros, cotovelos e joelhos arredondados.
 - Rosto: olhos (Russ com olhos claros), sobrancelhas, nariz, boca, queixo e orelhas.

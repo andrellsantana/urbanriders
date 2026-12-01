@@ -1,10 +1,12 @@
 extends Node3D
-## Modelo PROVISÓRIO (primitivas) do Andrew-Mike Starr na BMX vermelha.
+## Ciclista na BMX: corpo montado com o kit procedural (body_kit.gd) a partir da especificação
+## do personagem (characters.gd).
 ## Animações procedurais: pedalada com IK das pernas, rodas, guidão, inclinação e queda.
 
 const Toon := preload("res://scripts/core/toon_materials.gd")
 const Characters := preload("res://scripts/core/characters.gd")
 const MeshMerge := preload("res://scripts/core/mesh_merge.gd")
+const Kit := preload("res://scripts/core/body_kit.gd")
 
 const WHEEL_R := 0.26
 const GEAR_RATIO := 2.75 ## coroa/catraca (44/16)
@@ -14,6 +16,8 @@ const THIGH := 0.42
 const SHIN := 0.43
 const HIP_Y := 0.86
 const HIP_Z := 0.3
+## Proporção da cabeça (estilo cartoon de animação: cabeça maior que a real).
+static var head_scale: float = 1.22
 
 ## Aparência (ver characters.gd). Definir antes de entrar na árvore.
 var look: Dictionary = {}
@@ -104,129 +108,6 @@ func _mesh(mesh: Mesh, mat: Material, parent: Node3D, pos: Vector3 = Vector3.ZER
 	return mi
 
 
-func _sphere(r: float, mat: Material, parent: Node3D, pos: Vector3) -> MeshInstance3D:
-	var m := SphereMesh.new()
-	m.radius = r
-	m.height = r * 2.0
-	m.radial_segments = 16
-	m.rings = 8
-	var mi := _mesh(m, mat, parent, pos)
-	if r < 0.1:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
-
-
-## Esfera achatada/alongada (raios por eixo), opcionalmente inclinada para frente.
-func _ellipsoid(r: Vector3, mat: Material, parent: Node3D, pos: Vector3, tilt_x: float = 0.0) -> MeshInstance3D:
-	var m := SphereMesh.new()
-	m.radius = 1.0
-	m.height = 2.0
-	m.radial_segments = 16
-	m.rings = 8
-	var mi := _mesh(m, mat, parent, pos)
-	mi.basis = Basis(Vector3.RIGHT, tilt_x) * Basis.from_scale(r)
-	if maxf(r.x, maxf(r.y, r.z)) < 0.1:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
-
-
-## Malha contínua ("pele") ao longo de um caminho: cada ponto tem uma seção elíptica (rx, rz).
-## As pontas fecham em calota arredondada. Eixo X da seção = lado do corpo.
-static func loft_mesh(path: Array, radii: Array, segs: int = 18) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := path.size()
-	var rings: Array = []
-	for i in n:
-		var p: Vector3 = path[i]
-		var dir: Vector3
-		if i == 0:
-			dir = (path[1] as Vector3) - p
-		elif i == n - 1:
-			dir = p - (path[n - 2] as Vector3)
-		else:
-			dir = (path[i + 1] as Vector3) - (path[i - 1] as Vector3)
-		dir = dir.normalized()
-		var x := Vector3.RIGHT - dir * Vector3.RIGHT.dot(dir)
-		if x.length() < 0.01:
-			x = Vector3.FORWARD
-		x = x.normalized()
-		var z := x.cross(dir).normalized()
-		var r: Vector2 = radii[i]
-		var ring: Array = []
-		for k in segs:
-			var a := TAU * k / segs
-			ring.append(p + x * cos(a) * r.x + z * sin(a) * r.y)
-		rings.append(ring)
-	for i in n - 1:
-		for k in segs:
-			var k2 := (k + 1) % segs
-			var a: Vector3 = rings[i][k]
-			var b: Vector3 = rings[i][k2]
-			var c: Vector3 = rings[i + 1][k]
-			var d: Vector3 = rings[i + 1][k2]
-			st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
-			st.add_vertex(b); st.add_vertex(d); st.add_vertex(c)
-	# Calotas: anel extra encolhido + ponto central, um pouco além da ponta.
-	for end in [0, n - 1]:
-		var p: Vector3 = path[end]
-		var other: Vector3 = path[1] if end == 0 else path[n - 2]
-		var out := (p - other).normalized()
-		var r: Vector2 = radii[end]
-		var tip := p + out * minf(r.x, r.y) * 0.55
-		var ring: Array = rings[end]
-		for k in segs:
-			var k2 := (k + 1) % segs
-			var a: Vector3 = ring[k]
-			var b: Vector3 = ring[k2]
-			var ma := p + (a - p) * 0.75 + out * minf(r.x, r.y) * 0.35
-			var mb := p + (b - p) * 0.75 + out * minf(r.x, r.y) * 0.35
-			if end == 0:
-				st.add_vertex(a); st.add_vertex(ma); st.add_vertex(b)
-				st.add_vertex(b); st.add_vertex(ma); st.add_vertex(mb)
-				st.add_vertex(ma); st.add_vertex(tip); st.add_vertex(mb)
-			else:
-				st.add_vertex(a); st.add_vertex(b); st.add_vertex(ma)
-				st.add_vertex(b); st.add_vertex(mb); st.add_vertex(ma)
-				st.add_vertex(ma); st.add_vertex(mb); st.add_vertex(tip)
-	st.index()
-	st.generate_normals()
-	return st.commit()
-
-
-func _loft(parent: Node3D, path: Array, radii: Array, mat: Material) -> MeshInstance3D:
-	var mi := _mesh(loft_mesh(path, radii), mat, parent)
-	return mi
-
-
-## Membro animado (coxa/canela): perfil ao longo de Y de -0,5 a 0,5, esticado por place_tube.
-## profile: [t (0..1), rx, rz] com músculos (coxa, panturrilha).
-func _profile_limb(parent: Node3D, profile: Array, mat: Material) -> MeshInstance3D:
-	var path: Array = []
-	var radii: Array = []
-	for p: Array in profile:
-		path.append(Vector3(0.0, float(p[0]) - 0.5, 0.0))
-		radii.append(Vector2(p[1], p[2]))
-	var mesh := loft_mesh(path, radii)
-	var mi := _mesh(mesh, mat, parent)
-	return mi
-
-
-## Segmento afunilado: raio r_a na ponta a, r_b na ponta b (membros e tronco).
-func _limb(parent: Node3D, a: Vector3, b: Vector3, r_a: float, r_b: float, mat: Material) -> MeshInstance3D:
-	var m := CylinderMesh.new()
-	m.bottom_radius = r_a
-	m.top_radius = r_b
-	m.height = 1.0
-	m.radial_segments = 14
-	m.rings = 1
-	var mi := _mesh(m, mat, parent)
-	place_tube(mi, a, b)
-	if maxf(r_a, r_b) < 0.06:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
-
-
 func _box(size: Vector3, mat: Material, parent: Node3D, pos: Vector3) -> MeshInstance3D:
 	var m := BoxMesh.new()
 	m.size = size
@@ -249,15 +130,7 @@ func _tube(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> M
 
 ## Posiciona um cilindro de altura 1 entre os pontos a e b.
 static func place_tube(mi: Node3D, a: Vector3, b: Vector3) -> void:
-	var d := b - a
-	var l := d.length()
-	if l < 0.0001:
-		return
-	var y := d / l
-	var ref := Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.95 else Vector3.RIGHT
-	var x := y.cross(ref).normalized()
-	var z := x.cross(y)
-	mi.transform = Transform3D(Basis(x, y * l, z), (a + b) * 0.5)
+	Kit.place_tube(mi, a, b)
 
 
 func _wheel(z: float, parent: Node3D, offset: Vector3) -> Node3D:
@@ -342,6 +215,7 @@ func _build_rider() -> void:
 	rider = Node3D.new()
 	rider.name = "Ciclista"
 	lean_root.add_child(rider)
+	var body: Dictionary = look["body"]
 	var hip := Vector3(0.0, HIP_Y, HIP_Z)
 	var shoulder := Vector3(0.0, 1.28, -0.06)
 	var torso_dir := (shoulder - hip).normalized()
@@ -349,131 +223,45 @@ func _build_rider() -> void:
 	if back_n.z < 0.0:
 		back_n = -back_n
 	var torso_tilt := -atan2(-torso_dir.z, torso_dir.y)
-	# Tronco contínuo: quadril (jeans) → cintura → peito → ombros, seção elíptica achatada.
-	var up := torso_dir
-	_loft(rider, [hip + up * -0.05, hip + up * 0.02, hip + up * 0.09],
-			[Vector2(0.135, 0.11), Vector2(0.15, 0.12), Vector2(0.135, 0.105)], _jeans)
-	_loft(rider, [hip + up * 0.06, hip + up * 0.14, hip + up * 0.24, shoulder - up * 0.12, shoulder - up * 0.05, shoulder + up * 0.01],
-			[Vector2(0.14, 0.11), Vector2(0.128, 0.1), Vector2(0.145, 0.11), Vector2(0.175, 0.118),
-			Vector2(0.185, 0.105), Vector2(0.13, 0.07)], _navy)
+	Kit.torso(rider, hip, shoulder, body, _navy, _jeans)
 	# Gola da camiseta e pescoço.
-	_limb(rider, shoulder - torso_dir * 0.0, shoulder + torso_dir * 0.035, 0.062, 0.056, _shirt)
-	var head := Vector3(0.0, 1.45, -0.13)
-	_limb(rider, shoulder, head + Vector3(0, -0.07, 0.02), 0.048, 0.042, _skin)
-	# Mochila marrom (só Andrew-Mike), com cantos arredondados e alças.
+	Kit.limb(rider, shoulder, shoulder + torso_dir * 0.035, 0.062, 0.056, _shirt)
+	var head := Vector3(0.0, 1.43 + 0.13 * (head_scale - 1.0), -0.13)
+	Kit.limb(rider, shoulder, head + Vector3(0, -0.07 * head_scale, 0.02), 0.048, 0.044, _skin)
+	# Mochila (só Andrew-Mike): almofada arredondada, aba e alças.
 	var mid := (hip + shoulder) * 0.5 + torso_dir * 0.04
 	if look["backpack"]:
-		var bag := _ellipsoid(Vector3(0.15, 0.18, 0.075), _bag, rider, mid + back_n * 0.16, torso_tilt)
-		var flap := _ellipsoid(Vector3(0.15, 0.07, 0.08), Toon.make(Color(0.32, 0.19, 0.08)), rider,
-				mid + back_n * 0.17 + torso_dir * 0.12, torso_tilt)
+		Kit.ellipsoid(rider, Vector3(0.15, 0.18, 0.075), _bag, mid + back_n * 0.16, torso_tilt)
+		Kit.ellipsoid(rider, Vector3(0.15, 0.07, 0.08), Toon.make(Color(0.32, 0.19, 0.08)), mid + back_n * 0.17 + torso_dir * 0.12, torso_tilt)
 		for side: float in [-1.0, 1.0]:
-			_limb(rider, shoulder + Vector3(0.1 * side, -0.01, 0.06), mid + back_n * 0.1 + Vector3(0.1 * side, -0.08, 0), 0.015, 0.015, _bag)
-	# Braços: ombro arredondado, braço e antebraço afunilados, cotovelo, punho da jaqueta e mão.
+			Kit.limb(rider, shoulder + Vector3(0.1 * side, -0.01, 0.06), mid + back_n * 0.1 + Vector3(0.1 * side, -0.08, 0), 0.015, 0.015, _bag)
+	# Braços e mãos.
+	var sw: float = body["shoulders"]
 	for side: float in [-1.0, 1.0]:
-		var s := shoulder + Vector3(0.175 * side, -0.04, 0.0)
+		var s := shoulder + Vector3(0.175 * sw * side, -0.04, 0.0)
 		var grip := Vector3(0.27 * side, 0.96, -0.41)
 		var elbow := (s + grip) * 0.5 + Vector3(0.06 * side, 0.03, 0.04)
 		var wrist := grip + (elbow - grip).normalized() * 0.06
-		var upper := elbow - s
-		var fore := wrist - elbow
-		_loft(rider, [s + Vector3(-0.03 * side, 0.03, 0), s + upper * 0.12, s + upper * 0.45, elbow, elbow + fore * 0.3, elbow + fore * 0.7, wrist],
-				[Vector2(0.07, 0.07), Vector2(0.068, 0.066), Vector2(0.058, 0.056), Vector2(0.05, 0.048),
-				Vector2(0.053, 0.05), Vector2(0.044, 0.042), Vector2(0.04, 0.038)], _navy)
-		_limb(rider, wrist + (elbow - wrist).normalized() * 0.02, wrist - (elbow - wrist).normalized() * 0.005, 0.047, 0.047,
+		Kit.arm(rider, s, elbow, wrist, side, _navy, body["arms"])
+		Kit.limb(rider, wrist + (elbow - wrist).normalized() * 0.02, wrist - (elbow - wrist).normalized() * 0.005, 0.047, 0.047,
 				_white if look["stripe"] != null else _shirt)
 		if look["stripe"] != null:
-			_limb(rider, s + Vector3(0.05 * side, 0.02, 0), elbow + Vector3(0.045 * side, 0.015, 0), 0.014, 0.012, _white)
-			_limb(rider, elbow + Vector3(0.042 * side, 0.012, 0), wrist + Vector3(0.036 * side, 0.02, 0.01), 0.012, 0.011, _white)
-		_build_hand(grip, side)
-	# Cabeça com rosto: crânio, queixo, nariz, olhos, sobrancelhas, boca e orelhas.
-	_build_head(head)
-	_build_hair(head)
-	# Pernas: coxa e canela afuniladas, joelho arredondado, barra dobrada e tênis com sola.
+			Kit.limb(rider, s + Vector3(0.05 * side, 0.02, 0), elbow + Vector3(0.045 * side, 0.015, 0), 0.014, 0.012, _white)
+			Kit.limb(rider, elbow + Vector3(0.042 * side, 0.012, 0), wrist + Vector3(0.036 * side, 0.02, 0.01), 0.012, 0.011, _white)
+		Kit.gripping_hand(rider, grip, side, _skin)
+	# Cabeça (rosto + cabelo) num nó próprio, na proporção do estilo.
+	Kit.head(rider, look, head, head_scale)
+	# Pernas: coxa e canela com músculos, joelho, barra dobrada e tênis.
 	for side: float in [1.0, -1.0]:
-		var shoe := Node3D.new()
-		shoe.name = "Tenis"
-		rider.add_child(shoe)
-		var shoe_mat := Toon.make(look["shoes"])
-		_ellipsoid(Vector3(0.048, 0.042, 0.1), shoe_mat, shoe, Vector3(0.0, 0.012, -0.005))
-		_ellipsoid(Vector3(0.044, 0.03, 0.05), shoe_mat, shoe, Vector3(0.0, 0.0, -0.075))
-		_ellipsoid(Vector3(0.052, 0.016, 0.125), Toon.make(Color(0.18, 0.16, 0.15)), shoe, Vector3(0.0, -0.03, -0.015))
-		_ellipsoid(Vector3(0.04, 0.012, 0.06), Toon.make(look["accent"]), shoe, Vector3(0.0, 0.05, -0.04))
-		MeshMerge.merge_children(shoe, [], 0.012)
 		var leg := {
 			"side": side,
-			"thigh": _profile_limb(rider, [[0.0, 0.09, 0.088], [0.3, 0.092, 0.09], [0.7, 0.075, 0.072], [1.0, 0.064, 0.062]], _jeans),
-			"knee": _sphere(0.066, _jeans, rider, Vector3.ZERO),
-			"shin": _profile_limb(rider, [[0.0, 0.06, 0.06], [0.3, 0.066, 0.07], [0.65, 0.054, 0.054], [1.0, 0.046, 0.046]], Toon.make(look["shins"])),
-			"cuff": _limb(rider, Vector3.ZERO, Vector3.UP, 0.06, 0.066, Toon.make(look["cuff"])),
-			"shoe": shoe,
+			"thigh": Kit.profile_limb(rider, [[0.0, 0.09, 0.088], [0.3, 0.092, 0.09], [0.7, 0.075, 0.072], [1.0, 0.064, 0.062]], _jeans),
+			"knee": Kit.sphere(rider, 0.066, _jeans, Vector3.ZERO),
+			"shin": Kit.profile_limb(rider, [[0.0, 0.06, 0.06], [0.3, 0.066, 0.07], [0.65, 0.054, 0.054], [1.0, 0.046, 0.046]], Toon.make(look["shins"])),
+			"cuff": Kit.limb(rider, Vector3.ZERO, Vector3.UP, 0.06, 0.066, Toon.make(look["cuff"])),
+			"shoe": Kit.sneaker(rider, look["shoes"], look["accent"]),
 		}
 		_legs.append(leg)
-
-
-func _build_hand(grip: Vector3, side: float) -> void:
-	# Mão fechada na manopla: palma, dedos (rolo por cima da manopla) e polegar.
-	_ellipsoid(Vector3(0.04, 0.036, 0.045), _skin, rider, grip + Vector3(0.0, 0.012, 0.015))
-	_limb(rider, grip + Vector3(-0.035, 0.0, -0.03), grip + Vector3(0.035, 0.0, -0.03), 0.022, 0.02, _skin)
-	_sphere(0.017, _skin, rider, grip + Vector3(-0.045 * side, 0.03, -0.01))
-
-
-func _build_head(head: Vector3) -> void:
-	var eye_col: Color = look.get("eyes", Color(0.25, 0.15, 0.08))
-	_ellipsoid(Vector3(0.118, 0.132, 0.122), _skin, rider, head)
-	_ellipsoid(Vector3(0.09, 0.07, 0.095), _skin, rider, head + Vector3(0.0, -0.065, -0.025))
-	_ellipsoid(Vector3(0.016, 0.02, 0.016), Toon.make(look["skin"], Toon.Outline.NONE), rider, head + Vector3(0.0, -0.02, -0.124))
-	var white := Toon.make(Color(0.97, 0.96, 0.93), Toon.Outline.NONE)
-	var iris := Toon.make(eye_col, Toon.Outline.NONE)
-	var dark := Toon.make(Color(0.05, 0.04, 0.04), Toon.Outline.NONE)
-	var brow := Toon.make((look["hair"] as Color).darkened(0.25), Toon.Outline.NONE)
-	var lid := Toon.make(look["skin"], Toon.Outline.NONE)
-	var shine := Toon.make(Color(1, 1, 1) * 1.4, Toon.Outline.NONE)
-	var cheek := Toon.make((look["skin"] as Color).lerp(Color(0.9, 0.35, 0.3), 0.18), Toon.Outline.NONE)
-	for s: float in [-1.0, 1.0]:
-		var e := head + Vector3(0.042 * s, 0.016, -0.11)
-		_ellipsoid(Vector3(0.018, 0.016, 0.01), white, rider, e)
-		_sphere(0.0105, iris, rider, e + Vector3(-0.001 * s, -0.001, -0.007))
-		_sphere(0.0055, dark, rider, e + Vector3(-0.001 * s, -0.001, -0.0145))
-		_sphere(0.0025, shine, rider, e + Vector3(0.004 * s, 0.004, -0.017))
-		# Pálpebra superior: cobre o topo do olho (olhar mais natural, menos arregalado).
-		_ellipsoid(Vector3(0.021, 0.011, 0.013), lid, rider, e + Vector3(0, 0.011, -0.001))
-		_limb(rider, head + Vector3(0.022 * s, 0.045, -0.117), head + Vector3(0.066 * s, 0.047, -0.103), 0.0065, 0.0045, brow)
-		_ellipsoid(Vector3(0.022, 0.014, 0.01), cheek, rider, head + Vector3(0.058 * s, -0.03, -0.098))
-		_ellipsoid(Vector3(0.018, 0.034, 0.024), _skin, rider, head + Vector3(0.118 * s, -0.005, 0.0))
-	var mouth := Toon.make((look["skin"] as Color).darkened(0.45), Toon.Outline.NONE)
-	_limb(rider, head + Vector3(-0.026, -0.062, -0.121), head + Vector3(0.026, -0.058, -0.121), 0.006, 0.006, mouth)
-
-
-func _build_hair(head: Vector3) -> void:
-	var accent := Toon.make(look["accent"])
-	match String(look["hair_style"]):
-		"pigtails":
-			var cap := _sphere(0.132, _hair, rider, head + Vector3(0, 0.045, 0.03))
-			cap.scale = Vector3(1.05, 0.95, 1.05)
-			for s: float in [-1.0, 1.0]:
-				_sphere(0.035, accent, rider, head + Vector3(s * 0.15, 0.0, 0.06))
-				var tail := _sphere(0.06, _hair, rider, head + Vector3(s * 0.19, -0.1, 0.08))
-				tail.scale = Vector3(0.8, 1.7, 0.8)
-		"spiky":
-			var cap := _sphere(0.13, _hair, rider, head + Vector3(0, 0.045, 0.03))
-			cap.scale = Vector3(1.02, 0.9, 1.02)
-			for i in 9:
-				var a := i * TAU / 9.0
-				var spike := _sphere(0.045, _hair, rider, head + Vector3(cos(a) * 0.08, 0.13, 0.03 + sin(a) * 0.08))
-				spike.scale = Vector3(0.7, 1.6, 0.7)
-		"puff":
-			var cap := _sphere(0.13, _hair, rider, head + Vector3(0, 0.04, 0.03))
-			cap.scale = Vector3(1.03, 0.92, 1.03)
-			var puff := _sphere(0.13, _hair, rider, head + Vector3(0, 0.17, 0.03))
-			puff.scale = Vector3(1.2, 0.95, 1.2)
-			var band := _tube(rider, head + Vector3(-0.14, 0.06, -0.02), head + Vector3(0.14, 0.06, -0.02), 0.03, accent)
-			band.scale.z *= 1.0
-		_:
-			var hair := _sphere(0.134, _hair, rider, head + Vector3(0, 0.05, 0.035))
-			hair.scale = Vector3(1.08, 0.95, 1.05)
-			for i in 8:
-				var a := i * TAU / 8.0
-				_sphere(0.06, _hair, rider, head + Vector3(cos(a) * 0.13, 0.07 + sin(i * 1.7) * 0.03, 0.04 + sin(a) * 0.1))
 
 
 # ------------------------------------------------------------------ animação

@@ -3,3 +3,4 @@
 builds/*
 !builds/.gitkeep
 .DS_Store
+capturas/
