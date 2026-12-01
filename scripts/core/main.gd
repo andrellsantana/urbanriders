@@ -229,26 +229,28 @@ func _build_environment() -> void:
 	env.fog_light_color = Color(0.5, 0.12, 0.08)
 	env.fog_density = 0.005
 	env.fog_sky_affect = 0.0
-	if visual_v2:
-		# Brilho (janelas, faróis, céu), cores mais intensas.
-		env.glow_enabled = true
-		env.glow_intensity = 0.6
-		env.glow_strength = 1.1
-		env.glow_bloom = 0.08
-		env.glow_hdr_threshold = 1.3
-		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-		env.adjustment_enabled = true
-		env.adjustment_contrast = 1.08
-		env.adjustment_saturation = 1.0
-		env.adjustment_brightness = 1.02
-		# Extras que só existem no renderizador Forward+.
-		if String(ProjectSettings.get_setting("rendering/renderer/rendering_method", "")) == "forward_plus":
+	# Brilho (janelas, faróis, céu) e leve ajuste de contraste em todos os estilos.
+	env.glow_enabled = true
+	env.glow_intensity = 0.6 if visual_v2 else 0.45
+	env.glow_strength = 1.1
+	env.glow_bloom = 0.08 if visual_v2 else 0.04
+	env.glow_hdr_threshold = 1.3
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.0 if visual_v2 else 1.08
+	env.adjustment_brightness = 1.02
+	# Extras que só existem no renderizador Forward+ (agora o padrão do projeto).
+	if String(ProjectSettings.get_setting("rendering/renderer/rendering_method", "")) == "forward_plus":
+		# Oclusão de ambiente: cantos, encontros com o chão e frestas ganham profundidade.
+		env.ssao_enabled = true
+		env.ssao_radius = 1.2
+		env.ssao_intensity = 1.6 if visual_v2 else 1.2
+		if visual_v2:
 			env.volumetric_fog_enabled = true
 			env.volumetric_fog_density = 0.012
 			env.volumetric_fog_albedo = Color(0.85, 0.35, 0.25)
 			env.volumetric_fog_emission = Color(0.12, 0.02, 0.02)
-			env.ssao_enabled = true
-			env.ssao_intensity = 1.6
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
@@ -258,8 +260,10 @@ func _build_environment() -> void:
 	sun.light_energy = 1.05
 	sun.rotation_degrees = SUN_ROTATION_DEG
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 45.0
+	# 4 faixas de sombra: nítidas perto da câmera e ainda presentes ao longe.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_max_distance = 80.0
 	add_child(sun)
 
 
