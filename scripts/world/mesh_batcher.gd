@@ -246,7 +246,7 @@ static func _faces(list: Array) -> Array:
 ## Cria os MeshInstance3D (um por célula e camada) dentro de `parent`.
 func build(parent: Node3D) -> int:
 	var solid_mat := Toon.make(Color.WHITE, Toon.Outline.CUSTOM, outline_width, true)
-	var flat_mat := Toon.make(Color.WHITE, Toon.Outline.NONE, 0.0, true)
+	var flat_mat := Toon.ground() if Toon.style_v3 else Toon.make(Color.WHITE, Toon.Outline.NONE, 0.0, true)
 	var glow_mat := Toon.unlit_vertex_color()
 	var count := 0
 	for key: Vector3i in _tools:

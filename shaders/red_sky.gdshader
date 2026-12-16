@@ -7,6 +7,7 @@ uniform vec3 cloud_dark : source_color = vec3(0.12, 0.01, 0.03);
 uniform vec3 cloud_lit : source_color = vec3(1.0, 0.35, 0.18);
 uniform vec3 ground_color : source_color = vec3(0.18, 0.04, 0.05);
 uniform float flash = 0.0; // relâmpago controlado pelo jogo (0–1)
+uniform bool painterly = false; // protótipo v3: sol com halo, nuvens com borda iluminada, horizonte quente
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -50,6 +51,20 @@ void sky() {
 		col = mix(col, cloud_col, clouds * fade * 0.85);
 		// relâmpago (sincronizado com o trovão)
 		col += vec3(1.0, 0.75, 0.7) * flash * (0.35 + clouds * 0.9);
+		if (painterly) {
+			// Faixa de calor no horizonte e névoa que sobe dele.
+			col += vec3(1.0, 0.45, 0.15) * exp(-max(d.y, 0.0) * 9.0) * 0.55;
+			if (LIGHT0_ENABLED) {
+				float sun = clamp(dot(d, LIGHT0_DIRECTION), 0.0, 1.0);
+				col += vec3(1.0, 0.75, 0.45) * pow(sun, 900.0) * 6.0;      // disco
+				col += vec3(1.0, 0.5, 0.25) * pow(sun, 18.0) * 0.9;        // halo
+				// Bordas das nuvens viradas para o sol acendem.
+				float edge = clouds * (1.0 - clouds) * 4.0;
+				col += vec3(1.0, 0.55, 0.3) * edge * pow(sun, 4.0) * 0.8;
+			}
+			// Pinceladas: leve variação de tom em faixas largas.
+			col *= 0.93 + 0.14 * fbm(uv * 0.35 + vec2(TIME * 0.004, 0.0));
+		}
 		COLOR = col;
 	}
 }

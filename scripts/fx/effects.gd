@@ -153,3 +153,39 @@ func rain(follow: Node3D) -> CPUParticles3D:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	follow.add_child(p)
 	return p
+
+
+## Brasas/vaga-lumes flutuando no ar quente ao redor da câmera (protótipo v3).
+func embers(follow: Node3D) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 60
+	p.lifetime = 6.0
+	p.preprocess = 6.0
+	p.local_coords = false
+	var q := QuadMesh.new()
+	q.size = Vector2(0.06, 0.06)
+	p.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(3.0, 1.4, 0.5) # acima de 1: acende o brilho
+	p.material_override = m
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(16, 2.5, 16)
+	p.position = Vector3(0, 1.5, -8)
+	p.direction = Vector3(0.2, 1, 0)
+	p.spread = 60.0
+	p.gravity = Vector3(0, 0.05, 0)
+	p.initial_velocity_min = 0.1
+	p.initial_velocity_max = 0.4
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 0.7, 0.3, 0.0))
+	g.add_point(0.2, Color(1, 0.7, 0.3, 1.0))
+	g.add_point(0.8, Color(1, 0.4, 0.2, 0.8))
+	g.set_color(g.get_point_count() - 1, Color(1, 0.3, 0.1, 0.0))
+	p.color_ramp = g
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	follow.add_child(p)
+	return p
