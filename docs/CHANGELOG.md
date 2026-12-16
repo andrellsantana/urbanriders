@@ -1,5 +1,12 @@
 # Registro de alterações
 
+## v1.1 — Melhorias rápidas de visual (2026-12-01)
+- Renderizador trocado de Mobile para Forward+ (melhores sombras e efeitos no Mac).
+- Brilho (glow), contraste e saturação ajustados em todas as cenas, não só no protótipo v2.
+- Oclusão de ambiente (SSAO): cantos e encontros com o chão ganham profundidade.
+- Sombras: mapa 4096, filtro suave de alta qualidade, 4 faixas com transição e alcance de 80 m (120 m na qualidade Alta).
+- Anti-aliasing: Baixa usa FXAA, Média 4x MSAA, Alta 8x MSAA.
+
 ## v1.0 — MVP (2026-11-09)
 - Perfil de exportação para macOS (universal: Apple Silicon + Intel, assinatura ad-hoc local).
 - Ícone do jogo, versão 1.0, tela de abertura escura; contador de FPS só na versão de desenvolvimento.

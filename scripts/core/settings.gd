@@ -39,16 +39,19 @@ static func apply(viewport: Viewport, sun: DirectionalLight3D) -> void:
 	match quality:
 		Quality.LOW:
 			viewport.msaa_3d = Viewport.MSAA_DISABLED
+			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 			viewport.scaling_3d_scale = 0.75
 		Quality.MEDIUM:
-			viewport.msaa_3d = Viewport.MSAA_2X
+			viewport.msaa_3d = Viewport.MSAA_4X
+			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 			viewport.scaling_3d_scale = 1.0
 		Quality.HIGH:
-			viewport.msaa_3d = Viewport.MSAA_4X
+			viewport.msaa_3d = Viewport.MSAA_8X
+			viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 			viewport.scaling_3d_scale = 1.0
 	if sun != null:
 		sun.shadow_enabled = shadows
-		sun.directional_shadow_max_distance = 70.0 if quality == Quality.HIGH else 45.0
+		sun.directional_shadow_max_distance = 120.0 if quality == Quality.HIGH else 80.0
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
 	if DisplayServer.get_name() != "headless":
 		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
