@@ -32,6 +32,11 @@ const SKY_SHADER: Shader = preload("res://shaders/red_sky.gdshader")
 @export var with_hazards: bool = true
 ## Protótipo visual v2: retícula, hachuras, contorno variável, brilho, chuva (scenes/prototipo_visual.tscn).
 @export var visual_v2: bool = false
+## Protótipo visual v3 "pintado" (método do Small Magic): grama instanciada, copas de folhas, chão e casas em shader,
+## céu com sol, luz do céu, tone mapping de cinema (scenes/prototipo_v3.tscn).
+@export var visual_v3: bool = false
+const GrassField := preload("res://scripts/fx/grass_field.gd")
+const TreeCanopies := preload("res://scripts/fx/tree_canopies.gd")
 
 const SUN_ROTATION_DEG := Vector3(-32.0, 25.0, 0.0)
 const Toon := preload("res://scripts/core/toon_materials.gd")
@@ -66,7 +71,7 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	InputSetup.ensure()
 	var sun_basis := Basis.from_euler(SUN_ROTATION_DEG * PI / 180.0)
-	Toon.set_style(visual_v2, sun_basis.z) # +Z do sol = direção PARA o sol
+	Toon.set_style(visual_v2, sun_basis.z, visual_v3) # +Z do sol = direção PARA o sol
 	_build_environment()
 	player = BikeController.new()
 	player.name = "AndrewMike"
@@ -78,7 +83,13 @@ func _ready() -> void:
 		add_child(player)
 	else:
 		world = Neighborhood.new()
+		(world as Neighborhood).painted = visual_v3
 		add_child(world)
+		if visual_v3:
+			var canopies := TreeCanopies.new()
+			canopies.name = "Copas"
+			add_child(canopies)
+			canopies.build((world as Neighborhood).trees)
 		var circuit := Circuit.new()
 		_place_on_grid(player, circuit, GRID[0])
 		add_child(player)
@@ -131,6 +142,12 @@ func _setup_audio_and_fx() -> void:
 	effects = Effects.new()
 	add_child(effects)
 	effects.falling_leaves(camera_rig)
+	if visual_v3:
+		var grass := GrassField.new()
+		grass.name = "Grama"
+		add_child(grass)
+		grass.setup(player)
+		effects.embers(camera_rig)
 	if visual_v2:
 		effects.rain(camera_rig)
 		var overlay := CanvasLayer.new()
@@ -249,6 +266,37 @@ func _build_environment() -> void:
 			env.volumetric_fog_emission = Color(0.12, 0.02, 0.02)
 			env.ssao_enabled = true
 			env.ssao_intensity = 1.6
+	if visual_v3:
+		# Luz do céu nas sombras e reflexos (asfalto molhado, carros), tone mapping de cinema, névoa baixa.
+		sky.radiance_size = Sky.RADIANCE_SIZE_64
+		sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+		sky_mat.set_shader_parameter("painterly", true)
+		# Contraste de pintor: luz quente, sombra fria (violeta), nunca tudo de uma cor só.
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.32, 0.26, 0.5)
+		env.ambient_light_energy = 0.75
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_exposure = 0.85
+		env.tonemap_white = 6.0
+		env.glow_enabled = true
+		env.glow_intensity = 0.4
+		env.glow_strength = 1.0
+		env.glow_bloom = 0.05
+		env.glow_hdr_threshold = 1.1
+		env.fog_light_color = Color(0.55, 0.3, 0.4)
+		env.fog_density = 0.006
+		env.fog_sun_scatter = 0.35
+		env.fog_height = 2.0
+		env.fog_height_density = 0.08
+		env.adjustment_enabled = true
+		env.adjustment_saturation = 1.12
+		env.adjustment_contrast = 1.06
+		if String(ProjectSettings.get_setting("rendering/renderer/rendering_method", "")) == "forward_plus":
+			env.ssao_enabled = true
+			env.volumetric_fog_enabled = true
+			env.volumetric_fog_density = 0.01
+			env.volumetric_fog_albedo = Color(0.9, 0.45, 0.3)
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
@@ -260,6 +308,11 @@ func _build_environment() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 45.0
+	if visual_v3:
+		sun.light_color = Color(1.0, 0.72, 0.52)
+		sun.light_energy = 1.25
+		sun.shadow_blur = 1.6
+		sun.light_angular_distance = 1.5 # sombras de borda macia
 	add_child(sun)
 
 

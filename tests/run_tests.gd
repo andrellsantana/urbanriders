@@ -716,6 +716,21 @@ func _test_menus_and_fx() -> void:
 	await _frames(2)
 	toon.set_style(false, Vector3.UP)
 
+	# Protótipo v3 "pintado": grama instanciada, copas de cartões de folhas, materiais pintados.
+	var v3: Node = load("res://scenes/prototipo_v3.tscn").instantiate()
+	root.add_child(v3)
+	await _frames(5)
+	var grass: Node = v3.get_node_or_null("Grama")
+	var canopy: Node = v3.get_node_or_null("Copas")
+	check(toon.style_v3 and toon.make(Color.RED).shader == toon.PAINT, "protótipo v3: materiais pintados (sem contorno)")
+	check(grass is MultiMeshInstance3D and (grass as MultiMeshInstance3D).multimesh.instance_count > 20000,
+			"protótipo v3: grama com %d folhas instanciadas" % (grass as MultiMeshInstance3D).multimesh.instance_count)
+	check(canopy is MultiMeshInstance3D and (canopy as MultiMeshInstance3D).multimesh.instance_count > 5000,
+			"protótipo v3: copas com %d cartões de folhas" % (canopy as MultiMeshInstance3D).multimesh.instance_count)
+	v3.queue_free()
+	await _frames(2)
+	toon.set_style(false, Vector3.UP)
+
 	# Efeitos.
 	var fx: Node = main.get("effects")
 	var burst: Node = fx.call("burst", p.global_position, "crash")

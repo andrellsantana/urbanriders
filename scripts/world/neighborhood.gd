@@ -18,7 +18,7 @@ const WALK_OUT := 7.5
 const PARK_BLOCKS: Array[Vector2i] = [Vector2i(2, 3), Vector2i(5, 1)]
 
 const ASPHALT := Color(0.36, 0.35, 0.37) ## cinza (a luz vermelha do céu ainda tinge)
-const LAWN := Color(0.3, 0.32, 0.13)
+const LAWN := Color(0.24, 0.3, 0.12)
 const FIELD := Color(0.36, 0.27, 0.14)
 const SIDEWALK := Color(0.58, 0.5, 0.48)
 const CONCRETE := Color(0.52, 0.48, 0.46)
@@ -36,11 +36,14 @@ const LIT := Color(1.0, 0.72, 0.36)
 const DARK_GLASS := Color(0.09, 0.07, 0.11)
 
 var batcher := MeshBatcher.new()
+## Estilo pintado (v3): copas de cartões de folhas em vez de esferas.
+var painted: bool = false
 var circuit := Circuit.new()
 var house_tops: Array[float] = []
 var barricades: Array[Vector3] = []
 var puddles: Array[Vector3] = []
 var parked_cars: Array[Vector3] = []
+var trees: Array[Dictionary] = [] ## {"pos", "scale"} (copas do protótipo v3)
 var puddle_zones: Array[Dictionary] = [] ## {"pos", "size"} ## carros estacionados nas ruas da corrida (para o trânsito desviar)
 var mesh_instance_count: int = 0
 var _rng := RandomNumberGenerator.new()
@@ -226,14 +229,14 @@ func _build_lot(front: Vector3, f: Vector3, lot_w: float, lot_d: float, back_fen
 
 	# Corpo da casa.
 	batcher.add_box(L.call(0, 0.2, hz), Vector3(w + 0.2, 0.4, d + 0.2), Color(0.33, 0.31, 0.31), rot)
-	batcher.add_box(L.call(0, 0.4 + wall_h / 2, hz), Vector3(w, wall_h, d), siding, rot)
-	batcher.add_roof(L.call(0, 0.4 + wall_h, hz), w + 0.9, d + 1.0, roof_h, roof, rot)
+	batcher.add_box(L.call(0, 0.4 + wall_h / 2, hz), Vector3(w, wall_h, d), _mat_id(siding, 0.9), rot)
+	batcher.add_roof(L.call(0, 0.4 + wall_h, hz), w + 0.9, d + 1.0, roof_h, _mat_id(roof, 0.8), rot)
 	house_tops.append(0.4 + wall_h + roof_h)
 	_col_box(L.call(0, (0.4 + wall_h) / 2, hz), Vector3(w + 0.2, 0.4 + wall_h, d + 0.2), rot)
 	if _rng.randf() < 0.5:
 		var cx := (w / 2 - 1.0) * (1.0 if _rng.randf() < 0.5 else -1.0)
 		var ch := roof_h + 0.8
-		batcher.add_box(L.call(cx, 0.4 + wall_h + ch / 2, hz - d * 0.18), Vector3(0.7, ch, 0.7), Color(0.42, 0.18, 0.13), rot)
+		batcher.add_box(L.call(cx, 0.4 + wall_h + ch / 2, hz - d * 0.18), Vector3(0.7, ch, 0.7), _mat_id(Color(0.42, 0.18, 0.13), 0.7), rot)
 
 	# Porta, varanda e janelas.
 	var door_x := _rng.randf_range(-w / 5, w / 5)
@@ -269,8 +272,8 @@ func _build_lot(front: Vector3, f: Vector3, lot_w: float, lot_d: float, back_fen
 	if has_garage:
 		var gx := gs * (w / 2 + 2.7)
 		var gz := zf - 3.2
-		batcher.add_box(L.call(gx, 0.2 + 1.35, gz), Vector3(5.2, 2.7, 6.4), siding, rot)
-		batcher.add_roof(L.call(gx, 2.9, gz), 6.9, 5.8, 1.0, roof, rot + PI / 2)
+		batcher.add_box(L.call(gx, 0.2 + 1.35, gz), Vector3(5.2, 2.7, 6.4), _mat_id(siding, 0.9), rot)
+		batcher.add_roof(L.call(gx, 2.9, gz), 6.9, 5.8, 1.0, _mat_id(roof, 0.8), rot + PI / 2)
 		batcher.add_box(L.call(gx, 0.2 + 1.05, gz + 3.22), Vector3(4.2, 2.1, 0.08), trim, rot)
 		_col_box(L.call(gx, 1.5, gz), Vector3(5.2, 3.0, 6.4), rot)
 		dw_x = gx
@@ -372,12 +375,20 @@ func _fence_segment(L: Callable, rot: float, a: float, b: float, col: Color) -> 
 	_col_box(c, Vector3(b - a, 0.9, 0.2), rot)
 
 
+## Material por objeto no estilo pintado (v3): vai no alfa da cor por vértice (ver shaders/paint.gdshader).
+static func _mat_id(c: Color, id: float) -> Color:
+	return Color(c.r, c.g, c.b, id)
+
+
 func _tree(base: Vector3, s: float = 1.0) -> void:
 	var trunk_h := 3.0 * s
-	batcher.add_cylinder_y(base, 0.22 * s, trunk_h + 0.6, Color(0.24, 0.15, 0.09), 6)
+	batcher.add_cylinder_y(base, 0.22 * s, trunk_h + 0.6, _mat_id(Color(0.24, 0.15, 0.09), 0.6), 10 if painted else 6)
 	_col_cyl(base, 0.3 * s, 3.0)
 	var col: Color = _pick(FOLIAGE)
 	var col2: Color = _pick(FOLIAGE)
+	if painted:
+		trees.append({"pos": base, "scale": s}) # a copa vira cartões de folhas
+		return
 	batcher.add_blob(base + Vector3(0, trunk_h + 1.4 * s, 0), Vector3(2.2, 1.7, 2.1) * s, col)
 	batcher.add_blob(base + Vector3(0.9 * s, trunk_h + 0.8 * s, 0.5 * s), Vector3(1.5, 1.2, 1.4) * s, col2)
 	batcher.add_blob(base + Vector3(-0.8 * s, trunk_h + 0.9 * s, -0.6 * s), Vector3(1.4, 1.2, 1.5) * s, col)
@@ -386,8 +397,8 @@ func _tree(base: Vector3, s: float = 1.0) -> void:
 func _vehicle(center: Vector3, rot: float, col: Color) -> void:
 	var bs := Basis(Vector3.UP, rot)
 	var P := func(x: float, y: float, z: float) -> Vector3: return center + bs * Vector3(x, y, z)
-	batcher.add_box(P.call(0, 0.78, 0), Vector3(2.0, 0.75, 5.1), col, rot)
-	batcher.add_box(P.call(0, 1.55, 0.55), Vector3(1.9, 0.85, 1.9), col, rot)
+	batcher.add_box(P.call(0, 0.78, 0), Vector3(2.0, 0.75, 5.1), _mat_id(col, 0.5), rot)
+	batcher.add_box(P.call(0, 1.55, 0.55), Vector3(1.9, 0.85, 1.9), _mat_id(col, 0.5), rot)
 	batcher.add_box(P.call(0, 1.28, -1.6), Vector3(2.0, 0.25, 1.8), col.darkened(0.2), rot)
 	batcher.add_panel(P.call(0, 1.62, 1.52), 1.6, 0.6, bs * Vector3.BACK, DARK_GLASS, Layer.FLAT)
 	batcher.add_box(P.call(0, 0.62, 2.6), Vector3(2.05, 0.22, 0.12), Color(0.75, 0.75, 0.75), rot)

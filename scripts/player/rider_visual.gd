@@ -48,16 +48,16 @@ var _shirt: Material
 func _ready() -> void:
 	if look.is_empty():
 		look = Characters.look(Characters.ANDREW)
-	_red = Toon.make(look["frame"])
-	_chrome = Toon.make(Color(0.7, 0.68, 0.7))
-	_black = Toon.make(Color(0.07, 0.06, 0.07))
-	_navy = Toon.make(look["jacket"])
+	_red = Toon.make(look["frame"], Toon.Outline.SMOOTH, 0.02, false, Toon.Fabric.PAINTED_METAL)
+	_chrome = Toon.make(Color(0.7, 0.68, 0.7), Toon.Outline.SMOOTH, 0.02, false, Toon.Fabric.PAINTED_METAL)
+	_black = Toon.make(Color(0.07, 0.06, 0.07), Toon.Outline.SMOOTH, 0.02, false, Toon.Fabric.RUBBER)
+	_navy = Toon.make(look["jacket"], Toon.Outline.SMOOTH, 0.02, false, Toon.Fabric.CLOTH)
 	_white = Toon.make(look["stripe"] if look["stripe"] != null else Color.WHITE)
-	_jeans = Toon.make(look["pants"])
-	_skin = Toon.make(look["skin"])
-	_hair = Toon.make(look["hair"])
-	_bag = Toon.make(Color(0.4, 0.24, 0.1), Toon.Outline.BOX, 0.015)
-	_shirt = Toon.make(look["shirt"])
+	_jeans = Toon.make(look["pants"], Toon.Outline.SMOOTH, 0.02, false, Toon.Fabric.DENIM)
+	_skin = Toon.make(look["skin"], Toon.Outline.SMOOTH, 0.02, false, Toon.Fabric.SKIN)
+	_hair = Toon.make(look["hair"], Toon.Outline.SMOOTH, 0.02, false, Toon.Fabric.HAIR)
+	_bag = Toon.make(Color(0.4, 0.24, 0.1), Toon.Outline.BOX, 0.015, false, Toon.Fabric.CLOTH)
+	_shirt = Toon.make(look["shirt"], Toon.Outline.SMOOTH, 0.02, false, Toon.Fabric.CLOTH)
 	scale = Vector3.ONE * float(look["scale"])
 	lean_root = Node3D.new()
 	lean_root.name = "LeanRoot"
@@ -108,8 +108,8 @@ func _sphere(r: float, mat: Material, parent: Node3D, pos: Vector3) -> MeshInsta
 	var m := SphereMesh.new()
 	m.radius = r
 	m.height = r * 2.0
-	m.radial_segments = 12
-	m.rings = 6
+	m.radial_segments = 24 if Toon.style_v3 else 12
+	m.rings = 12 if Toon.style_v3 else 6
 	var mi := _mesh(m, mat, parent, pos)
 	if r < 0.1:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -127,7 +127,7 @@ func _tube(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Material) -> M
 	m.top_radius = r
 	m.bottom_radius = r
 	m.height = 1.0
-	m.radial_segments = 10
+	m.radial_segments = 18 if Toon.style_v3 else 10
 	m.rings = 1
 	var mi := _mesh(m, mat, parent)
 	place_tube(mi, a, b)
@@ -273,14 +273,16 @@ func _build_rider() -> void:
 		var leg := {
 			"side": side,
 			"thigh": _tube(rider, Vector3.ZERO, Vector3.UP, 0.075, _jeans),
-			"shin": _tube(rider, Vector3.ZERO, Vector3.UP, 0.065, Toon.make(look["shins"])),
-			"cuff": _tube(rider, Vector3.ZERO, Vector3.UP, 0.072, Toon.make(look["cuff"])),
+			"shin": _tube(rider, Vector3.ZERO, Vector3.UP, 0.065, Toon.make(look["shins"], Toon.Outline.SMOOTH, 0.02, false, Toon.Fabric.DENIM)),
+			"cuff": _tube(rider, Vector3.ZERO, Vector3.UP, 0.072, Toon.make(look["cuff"], Toon.Outline.SMOOTH, 0.02, false, Toon.Fabric.DENIM)),
 			"shoe": _box(Vector3(0.1, 0.08, 0.22), Toon.make(look["shoes"], Toon.Outline.BOX, 0.012), rider, Vector3.ZERO),
 		}
 		_legs.append(leg)
 
 
 func _build_hair(head: Vector3) -> void:
+	if Toon.style_v3:
+		_hair_strands(head)
 	var accent := Toon.make(look["accent"])
 	match String(look["hair_style"]):
 		"pigtails":
@@ -310,6 +312,29 @@ func _build_hair(head: Vector3) -> void:
 			for i in 8:
 				var a := i * TAU / 8.0
 				_sphere(0.06, _hair, rider, head + Vector3(cos(a) * 0.13, 0.07 + sin(i * 1.7) * 0.03, 0.04 + sin(a) * 0.1))
+
+
+## Estilo pintado (v3): dezenas de mechas finas sobre o couro cabeludo, cada uma com seu tom.
+func _hair_strands(head: Vector3) -> void:
+	var style := String(look["hair_style"])
+	if style == "puff":
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(look["name"])
+	var base_col: Color = look["hair"]
+	var n := 34 if style == "wavy" else 22
+	for i in n:
+		var phi := rng.randf_range(0.0, TAU)
+		var theta := rng.randf_range(0.15, 1.35)
+		var dir := Vector3(sin(theta) * cos(phi), cos(theta), sin(theta) * sin(phi))
+		if dir.z < -0.55 and dir.y < 0.6:
+			continue # testa livre
+		var start := head + dir * 0.125 + Vector3(0, 0.03, 0.02)
+		var droop := Vector3(0, -0.07 if style != "spiky" else 0.05, 0.02)
+		var end := start + dir * (0.07 if style != "spiky" else 0.09) + droop
+		var tone := base_col.lerp(base_col.lightened(0.35), rng.randf() * 0.6)
+		var m := Toon.make(tone, Toon.Outline.NONE, 0.0, false, Toon.Fabric.HAIR)
+		_tube(rider, start, end, rng.randf_range(0.018, 0.03), m)
 
 
 # ------------------------------------------------------------------ animação
