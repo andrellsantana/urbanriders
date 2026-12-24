@@ -17,6 +17,8 @@ const HIP_Z := 0.3
 
 ## Aparência (ver characters.gd). Definir antes de entrar na árvore.
 var look: Dictionary = {}
+## Exclusivo do piloto de Andrew-Mike. Pode ser ativado via metadata da bicicleta.
+var pilot_visual: bool = false
 ## Cansado: pedalada pesada e corpo curvado.
 var tired: bool = false
 var lean_root: Node3D
@@ -46,8 +48,30 @@ var _shirt: Material
 
 
 func _ready() -> void:
+	pilot_visual = pilot_visual or bool(get_parent().get_meta(&"pilot_visual", false))
 	if look.is_empty():
 		look = Characters.look(Characters.ANDREW)
+	scale = Vector3.ONE * float(look["scale"])
+	lean_root = Node3D.new()
+	lean_root.name = "LeanRoot"
+	add_child(lean_root)
+	if pilot_visual:
+		var pilot := preload("res://scripts/demo/rider_pilot.gd").new()
+		_red = pilot.paint
+		_chrome = pilot.chrome
+		_black = pilot.rubber
+		_build_bike()
+		pilot.finish_bike(rear_wheel, front_wheel, fork_pivot, crank)
+		rider = Node3D.new()
+		rider.name = "Ciclista"
+		lean_root.add_child(rider)
+		pilot.build_rider(rider, _legs, Vector3(0.0, HIP_Y, HIP_Z))
+	else:
+		_build_standard()
+	update_pose(0.0, 0.0, 0.0, false, 0.0, 0.0)
+
+
+func _build_standard() -> void:
 	_red = Toon.make(look["frame"])
 	_chrome = Toon.make(Color(0.7, 0.68, 0.7))
 	_black = Toon.make(Color(0.07, 0.06, 0.07))
@@ -58,14 +82,9 @@ func _ready() -> void:
 	_hair = Toon.make(look["hair"])
 	_bag = Toon.make(Color(0.4, 0.24, 0.1), Toon.Outline.BOX, 0.015)
 	_shirt = Toon.make(look["shirt"])
-	scale = Vector3.ONE * float(look["scale"])
-	lean_root = Node3D.new()
-	lean_root.name = "LeanRoot"
-	add_child(lean_root)
 	_build_bike()
 	_build_rider()
 	_merge_static_parts()
-	update_pose(0.0, 0.0, 0.0, false, 0.0, 0.0)
 
 
 func _no_outline(mat: ShaderMaterial) -> ShaderMaterial:
@@ -156,21 +175,22 @@ func _wheel(z: float, parent: Node3D, offset: Vector3) -> Node3D:
 	var tire := TorusMesh.new()
 	tire.inner_radius = WHEEL_R - 0.045
 	tire.outer_radius = WHEEL_R
-	tire.rings = 20
+	tire.rings = 48 if pilot_visual else 20
 	tire.ring_segments = 8
 	var t := _mesh(tire, _black, pivot)
 	t.rotation = Vector3(0.0, 0.0, PI / 2.0)
 	var rim := TorusMesh.new()
 	rim.inner_radius = WHEEL_R - 0.06
 	rim.outer_radius = WHEEL_R - 0.04
-	rim.rings = 20
+	rim.rings = tire.rings
 	rim.ring_segments = 6
 	var rm := _mesh(rim, _chrome, pivot)
 	rm.rotation = Vector3(0.0, 0.0, PI / 2.0)
-	for i in 3:
-		var ang := i * PI / 3.0
+	var spokes := 14 if pilot_visual else 3
+	for i in spokes:
+		var ang := i * PI / spokes
 		var dir := Vector3(0.0, cos(ang), sin(ang)) * (WHEEL_R - 0.05)
-		_tube(pivot, -dir, dir, 0.006, _chrome)
+		_tube(pivot, -dir, dir, 0.0014 if pilot_visual else 0.006, _chrome)
 	_tube(pivot, Vector3(-0.05, 0, 0), Vector3(0.05, 0, 0), 0.025, _chrome)
 	return pivot
 
@@ -191,7 +211,8 @@ func _build_bike() -> void:
 		_tube(bike, rear_axle + Vector3(side, 0, 0), BB + Vector3(side * 0.5, 0, 0), 0.016, _red)
 		_tube(bike, rear_axle + Vector3(side, 0, 0), seat_top + Vector3(side * 0.3, 0, 0), 0.014, _red)
 	_tube(bike, seat_top, seat_top + Vector3(0, 0.06, 0.02), 0.015, _chrome)
-	_box(Vector3(0.13, 0.05, 0.26), _black, bike, Vector3(0.0, 0.8, 0.33))
+	if not pilot_visual:
+		_box(Vector3(0.13, 0.05, 0.26), _black, bike, Vector3(0.0, 0.8, 0.33))
 	rear_wheel = _wheel(0.52, bike, Vector3.ZERO)
 
 	# Garfo + roda dianteira + guidão giram juntos.
